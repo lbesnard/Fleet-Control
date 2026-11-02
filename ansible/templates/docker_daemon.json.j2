@@ -1,9 +1,6 @@
 {
   "dns": [
-    {% set net_hosts = groups['network_servers'] | map('extract', hostvars) | selectattr('project_dir', 'defined') | selectattr('project_dir', 'equalto', project_dir) | list -%}
-    {% if net_hosts | length > 0 -%}
-    "{{ net_hosts[0].ansible_host }}",
-    {% endif -%}
+    "{{ ansible_host }}",
     "1.1.1.1",
     "8.8.8.8"
   ]

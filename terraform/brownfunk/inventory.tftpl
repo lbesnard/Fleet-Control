@@ -19,11 +19,6 @@ nfs_allowed_ips="${join(" ", [for n, c in vms : c.ip if !strcontains(n, "nas")])
 %{ if strcontains(name, "media") }${name}%{ endif ~}
 %{ endfor ~}
 
-[network_servers]
-%{ for name, config in vms ~}
-%{ if strcontains(name, "net") }${name} tailscale_routes="${trusted_net}"%{ endif ~}
-%{ endfor ~}
-
 [dev_servers]
 %{ for name, config in vms ~}
 %{ if strcontains(name, "dev") }${name}%{ endif ~}
@@ -36,9 +31,8 @@ passthrough_disks='${jsonencode(passthrough_disks)}'
 
 [media_servers:vars]
 vm_type=media
-
-[network_servers:vars]
-vm_type=net
+tailscale_routes="${trusted_net}"
+server_domain=${project_name}
 
 [dev_servers:vars]
 vm_type=dev

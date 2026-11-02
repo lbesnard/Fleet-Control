@@ -1,0 +1,96 @@
+- name: Install ansible on VM (required for fleet decrypt)
+  become: true
+  apt:
+    name: ansible
+    state: present
+
+- name: Ensure fleet-compose config dir exists
+  file:
+    path: "{{ user_home }}/.config/fleet-compose"
+    state: directory
+    mode: "0700"
+  become: false
+
+- name: Write fleet-compose vault password
+  copy:
+    content: "{{ fleet_compose_vault_pass }}\n"
+    dest: "{{ user_home }}/.config/fleet-compose/vault-pass"
+    mode: "0600"
+  become: false
+  no_log: true
+
+- name: Save machine name for fleet-compose
+  copy:
+    content: "{{ inventory_hostname }}\n"
+    dest: "{{ user_home }}/.config/fleet-compose/machine"
+    mode: "0644"
+  become: false
+
+- name: Clone or update fleet-compose repo
+  git:
+    repo: "{{ repo_fleet_compose }}"
+    dest: "{{ github_repo_dir }}/fleet-compose"
+    update: yes
+    accept_hostkey: yes
+  become: false
+
+- name: Enable fleet-compose git hooks
+  command:
+    cmd: git config core.hooksPath .githooks
+    chdir: "{{ github_repo_dir }}/fleet-compose"
+  become: false
+
+- name: Check if machine directory exists in fleet-compose
+  stat:
+    path: "{{ github_repo_dir }}/fleet-compose/machines/{{ inventory_hostname }}"
+  register: fleet_machine_dir
+  become: false
+
+- name: Ensure traefik config directory exists
+  file:
+    path: "{{ github_repo_dir }}/fleet-compose/machines/{{ inventory_hostname }}/docker-compose/traefik"
+    state: directory
+    mode: "0755"
+  become: false
+  when: fleet_machine_dir.stat.exists
+
+- name: Deploy Traefik dynamic config (LAN TLS + Jellyfin LXC route)
+  template:
+    src: templates/traefik_dynamic.yml.j2
+    dest: "{{ github_repo_dir }}/fleet-compose/machines/{{ inventory_hostname }}/docker-compose/traefik/dynamic_tls.yml"
+    mode: "0644"
+  become: false
+  when:
+    - fleet_machine_dir.stat.exists
+    - server_domain is defined
+
+- name: Decrypt fleet-compose secrets and fetch vendored repos
+  command:
+    cmd: "./fleet sync {{ inventory_hostname }}"
+    chdir: "{{ github_repo_dir }}/fleet-compose"
+  become: false
+  when: fleet_machine_dir.stat.exists
+
+- name: Refresh SSH connection to pick up docker group membership
+  meta: reset_connection
+  when: fleet_machine_dir.stat.exists
+
+- name: Run Docker Compose up (fleet-compose)
+  become: false
+  shell:
+    cmd: docker compose up -d
+    chdir: "{{ github_repo_dir }}/fleet-compose/machines/{{ inventory_hostname }}/docker-compose"
+  register: fleet_up_out
+  async: 1800
+  poll: 30
+  when: fleet_machine_dir.stat.exists
+  environment:
+    DOCKER_CLI_ANSI: "never"
+
+- name: Show Docker Compose output
+  debug:
+    msg: "{{ (fleet_up_out.stderr_lines | default([])) + (fleet_up_out.stdout_lines | default([])) }}"
+  when:
+    - fleet_machine_dir.stat.exists
+    - fleet_up_out is defined
+    - fleet_up_out.skipped is not defined or not fleet_up_out.skipped

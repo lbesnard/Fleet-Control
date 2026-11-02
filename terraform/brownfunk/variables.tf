@@ -79,10 +79,7 @@ variable "vm_fleet" {
       id = 181, ip = "192.168.1.201", cores = 1, memory = 4096, disk_size = 10, is_nas = true,
     }
     "bf-media" = {
-      id = 182, ip = "192.168.1.202", cores = 4, memory = 8192, disk_size = 100
-    }
-    "bf-net" = {
-      id = 183, ip = "192.168.1.203", cores = 1, memory = 2048, disk_size = 15
+      id = 182, ip = "192.168.1.202", cores = 5, memory = 10240, disk_size = 100
     }
     "bf-dev-01" = {
       id = 184, ip = "192.168.1.204", cores = 2, memory = 4096, disk_size = 40

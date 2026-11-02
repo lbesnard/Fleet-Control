@@ -106,68 +106,6 @@
         name: ssh
         state: restarted
 
-- name: Provision Network Infrastructure
-  hosts: network_servers
-  # remote_user: ubuntu # Use the user created via Cloud-Init
-  become: true # Use sudo for system tasks (Docker, etc.)
-  vars_files:
-    - vars.yml
-  tasks:
-    - name: Prepare System DNS (Fix Port 53)
-      include_tasks: tasks/dns_prep.yml
-
-    - name: Setup Tailscale
-      include_tasks: tasks/tailscale.yml
-
-    - name: Ensure Pi-hole configuration directory exists
-      file:
-        path: "{{ DOCKER_CONFIG_PATH }}/pihole/etc-dnsmasq.d"
-        state: directory
-        owner: ubuntu # to change with "{{ ansible_user }}"
-        group: users
-        mode: "0755"
-        recurse: yes # Ensures the parent 'pihole' folder is also set correctly
-      tags: dns
-
-    - name: Create local DNS mappings for Pi-hole
-      template:
-        src: templates/05-lan.conf.j2
-        dest: "{{ DOCKER_CONFIG_PATH }}/pihole/etc-dnsmasq.d/05-lan.conf"
-      notify: Restart Pi-hole
-
-    - name: Enable custom dnsmasq directory in pihole.toml
-      lineinfile:
-        path: "{{ DOCKER_CONFIG_PATH }}/pihole/etc-pihole/pihole.toml"
-        regexp: '^#?etc_dnsmasq_d\s*='
-        line: "etc_dnsmasq_d = true"
-        create: yes
-      tags: dns
-      notify: Restart Pi-hole
-
-    - name: docker compose pull
-      include_tasks:
-        file: tasks/docker_services_pull.yml
-        apply:
-          become: false
-          tags: compose
-      tags: docker
-      when: vm_type != 'dev' # no specific config for this machine type
-
-    - name: docker compose up
-      include_tasks:
-        file: tasks/docker_services_up.yml
-        apply:
-          become: false
-          tags: compose
-      tags: docker
-      ignore_errors: yes
-
-  handlers:
-    - name: Restart Pi-hole
-      shell:
-        cmd: "docker compose restart pihole"
-        chdir: "{{ user_home }}/github_repo/dotfiles/docker_compose/{{ project_dir}}/net/"
-
 # PLAY 2: Only the NAS servers get this
 - name: NAS Specific Configuration
   hosts: nas_servers
@@ -203,12 +141,38 @@
   vars_files:
     - vars/paths.yml
     - vars.yml
+    - vars/vault.yml
   tasks:
-    - name: Wait for Pi-hole DNS to be reachable (Port 53)
-      wait_for:
-        host: "{{ hostvars[groups[project_dir + '_vms'] | select('match', '.*net.*') | first]['ansible_host'] }}"
-        port: 53
-        timeout: 60
+    - name: Prepare System DNS (Fix Port 53)
+      include_tasks: tasks/dns_prep.yml
+
+    - name: Setup Tailscale
+      include_tasks: tasks/tailscale.yml
+
+    - name: Ensure Pi-hole configuration directory exists
+      file:
+        path: "{{ DOCKER_CONFIG_PATH }}/pihole/etc-dnsmasq.d"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: users
+        mode: "0755"
+        recurse: yes
+      tags: dns
+
+    - name: Create local DNS mappings for Pi-hole
+      template:
+        src: templates/05-lan.conf.j2
+        dest: "{{ DOCKER_CONFIG_PATH }}/pihole/etc-dnsmasq.d/05-lan.conf"
+      notify: Restart Pi-hole
+
+    - name: Enable custom dnsmasq directory in pihole.toml
+      lineinfile:
+        path: "{{ DOCKER_CONFIG_PATH }}/pihole/etc-pihole/pihole.toml"
+        regexp: '^#?etc_dnsmasq_d\s*='
+        line: "etc_dnsmasq_d = true"
+        create: yes
+      tags: dns
+      notify: Restart Pi-hole
 
     - name: Configure Docker DNS from PiHole on Media
       template:
@@ -248,23 +212,12 @@
     - name: Setup NFS Client Mounts
       include_tasks: tasks/nfs_client_media.yml
 
-    - name: docker compose pull
+    - name: Deploy docker stacks via fleet-compose
       include_tasks:
-        file: tasks/docker_services_pull.yml
+        file: tasks/fleet_compose.yml
         apply:
-          become: false
           tags: compose
       tags: docker
-      when: vm_type != 'dev' # no specific config for this machine type
-
-    - name: docker compose up
-      include_tasks:
-        file: tasks/docker_services_up.yml
-        apply:
-          become: false
-          tags: compose
-      tags: docker
-      ignore_errors: yes
 
     # - name: Apply the miniforge tag to the include and to all tasks in miniforge.yml
     #   include_tasks:
@@ -278,6 +231,12 @@
       service:
         name: docker
         state: restarted
+
+    - name: Restart Pi-hole
+      shell:
+        cmd: "docker compose restart pihole"
+        chdir: "{{ github_repo_dir }}/fleet-compose/machines/{{ inventory_hostname }}/docker-compose"
+      become: false
 
 - name: Provision LXC container - Jellyfin
   hosts: jellyfin_nodes
