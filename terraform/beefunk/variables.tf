@@ -75,13 +75,13 @@ variable "vm_fleet" {
     is_nas        = optional(bool, false)
   }))
   default = {
-    "bee-nas" = {
+    "beefunk-nas" = {
       id = 181, ip = "192.168.8.201", cores = 1, memory = 4096, disk_size = 10, is_nas = true,
     }
-    "bee-media" = {
+    "beefunk-media" = {
       id = 182, ip = "192.168.8.202", cores = 4, memory = 8192, disk_size = 100
     }
-    "bee-dev-01" = {
+    "beefunk-dev-01" = {
       id = 184, ip = "192.168.8.204", cores = 2, memory = 4096, disk_size = 40
     }
   }

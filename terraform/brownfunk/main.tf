@@ -1,3 +1,20 @@
+# VM names were bf-*/bee-*; renamed to <project>-<type> to match the fleet-compose stacks.
+# These keep an already-created VM in the state (renamed in place, not destroyed).
+moved {
+  from = proxmox_virtual_environment_vm.brownfunk_vms["bf-nas"]
+  to   = proxmox_virtual_environment_vm.brownfunk_vms["brownfunk-nas"]
+}
+
+moved {
+  from = proxmox_virtual_environment_vm.brownfunk_vms["bf-media"]
+  to   = proxmox_virtual_environment_vm.brownfunk_vms["brownfunk-media"]
+}
+
+moved {
+  from = proxmox_virtual_environment_vm.brownfunk_vms["bf-dev-01"]
+  to   = proxmox_virtual_environment_vm.brownfunk_vms["brownfunk-dev-01"]
+}
+
 resource "proxmox_virtual_environment_vm" "brownfunk_vms" {
   lifecycle {
     prevent_destroy = true
