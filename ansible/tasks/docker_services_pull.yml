@@ -3,7 +3,7 @@
 
 - name: Check if Docker directory exists
   ansible.builtin.stat:
-    path: "{{ user_home }}/github_repo/dotfiles/docker_compose/{{ project_dir }}/{{ vm_type }}"
+    path: "{{ compose_path }}"
   register: compose_dir
   when: vm_type != 'dev'
 
@@ -17,7 +17,7 @@
           docker pull "$img"
         fi
       done
-    chdir: "{{ user_home }}/github_repo/dotfiles/docker_compose/{{ project_dir }}/{{ vm_type }}"
+    chdir: "{{ compose_path }}"
   register: docker_out
   async: 3600  # Increased to 1 hour for large media images
   poll: 30    # Check every 30s to reduce terminal spam

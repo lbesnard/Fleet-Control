@@ -4,6 +4,7 @@
   run_once: true
   vars_files:
     - vars/paths.yml
+    - vars/vault.yml
   tasks:
     - name: "Check: project_dir is defined"
       assert:
@@ -23,6 +24,17 @@
         that:
           - "'-' not in trusted_network"
         fail_msg: "ERROR: trusted_network for {{ inventory_hostname }} has a trailing dash or typo: '{{ trusted_network }}'"
+
+    - name: "Check: every passthrough disk of the NAS has a disk_configs entry for this project"
+      vars:
+        nas_host: "{{ groups['nas_servers'][0] }}"
+        pd_raw: "{{ hostvars[nas_host]['passthrough_disks'] }}"
+        pd_ids: "{{ ((pd_raw is string) | ternary(pd_raw | from_json, pd_raw)) | map(attribute='id') | list }}"
+        known_ids: "{{ (disk_configs[project_dir] | default({})).keys() | list }}"
+      assert:
+        that: pd_ids | difference(known_ids) | length == 0
+        fail_msg: "ERROR: disks in terraform but missing from vars/vault.yml disk_configs.{{ project_dir }}: {{ pd_ids | difference(known_ids) }}"
+      when: groups['nas_servers'] | length > 0
 
     - name: "Check: nfs_allowed_ips is formatted correctly"
       assert:
@@ -112,6 +124,7 @@
   # remote_user: ubuntu # Use the user created via Cloud-Init
   become: true # Use sudo for system tasks (Docker, etc.)
   vars_files:
+    - vars.yml
     - vars/paths.yml
     - vars/vault.yml
   tasks:
@@ -127,6 +140,30 @@
 
     - name: Setup NFS
       include_tasks: tasks/nfs_server_nas.yml
+      ignore_errors: yes
+
+    - name: Sync fleet-compose (clone, decrypt secrets)
+      include_tasks:
+        file: tasks/fleet_compose_sync.yml
+        apply:
+          tags: compose
+      tags: [docker, compose]
+
+    - name: docker compose pull
+      include_tasks:
+        file: tasks/docker_services_pull.yml
+        apply:
+          become: false
+          tags: compose
+      tags: docker
+
+    - name: docker compose up
+      include_tasks:
+        file: tasks/docker_services_up.yml
+        apply:
+          become: false
+          tags: compose
+      tags: docker
       ignore_errors: yes
   handlers:
     - name: Reload NFS
@@ -148,31 +185,6 @@
 
     - name: Setup Tailscale
       include_tasks: tasks/tailscale.yml
-
-    - name: Ensure Pi-hole configuration directory exists
-      file:
-        path: "{{ DOCKER_CONFIG_PATH }}/pihole/etc-dnsmasq.d"
-        state: directory
-        owner: "{{ ansible_user }}"
-        group: users
-        mode: "0755"
-        recurse: yes
-      tags: dns
-
-    - name: Create local DNS mappings for Pi-hole
-      template:
-        src: templates/05-lan.conf.j2
-        dest: "{{ DOCKER_CONFIG_PATH }}/pihole/etc-dnsmasq.d/05-lan.conf"
-      notify: Restart Pi-hole
-
-    - name: Enable custom dnsmasq directory in pihole.toml
-      lineinfile:
-        path: "{{ DOCKER_CONFIG_PATH }}/pihole/etc-pihole/pihole.toml"
-        regexp: '^#?etc_dnsmasq_d\s*='
-        line: "etc_dnsmasq_d = true"
-        create: yes
-      tags: dns
-      notify: Restart Pi-hole
 
     - name: Configure Docker DNS from PiHole on Media
       template:
@@ -212,12 +224,38 @@
     - name: Setup NFS Client Mounts
       include_tasks: tasks/nfs_client_media.yml
 
-    - name: Deploy docker stacks via fleet-compose
+    - name: Sync fleet-compose (clone, decrypt secrets)
       include_tasks:
-        file: tasks/fleet_compose.yml
+        file: tasks/fleet_compose_sync.yml
         apply:
           tags: compose
+      tags: [docker, compose]
+
+    - name: Create local DNS mappings for Pi-hole (next to the tracked 02-custom.conf)
+      become: false
+      template:
+        src: templates/05-lan.conf.j2
+        dest: "{{ compose_path }}/pihole/etc-dnsmasq.d/05-lan.conf"
+        mode: "0644"
+      tags: [dns, docker]
+      notify: Restart Pi-hole
+
+    - name: docker compose pull
+      include_tasks:
+        file: tasks/docker_services_pull.yml
+        apply:
+          become: false
+          tags: compose
       tags: docker
+
+    - name: docker compose up
+      include_tasks:
+        file: tasks/docker_services_up.yml
+        apply:
+          become: false
+          tags: compose
+      tags: docker
+      ignore_errors: yes
 
     # - name: Apply the miniforge tag to the include and to all tasks in miniforge.yml
     #   include_tasks:
@@ -233,10 +271,10 @@
         state: restarted
 
     - name: Restart Pi-hole
+      become: false
       shell:
         cmd: "docker compose restart pihole"
-        chdir: "{{ github_repo_dir }}/fleet-compose/machines/{{ inventory_hostname }}/docker-compose"
-      become: false
+        chdir: "{{ compose_path }}"
 
 - name: Provision LXC container - Jellyfin
   hosts: jellyfin_nodes

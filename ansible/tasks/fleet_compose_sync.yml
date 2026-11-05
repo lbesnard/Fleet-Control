@@ -1,0 +1,50 @@
+# Clone/update fleet-compose on the VM, then decrypt this VM's secrets and fetch vendored repos
+# (fleet-compose/install.sh never touches docker).
+# The fleet-compose vault password is stored in this repo's vault (vars/vault.yml: fleet_compose_vault_pass),
+# so the play that includes this file must load vars/vault.yml.
+- name: Install git and ansible (needed by fleet-compose/install.sh)
+  become: true
+  apt:
+    name: [git, ansible]
+    state: present
+    update_cache: yes
+    cache_valid_time: 3600
+
+- name: Ensure fleet-compose config dir exists
+  become: false
+  file:
+    path: "{{ user_home }}/.config/fleet-compose"
+    state: directory
+    mode: "0700"
+
+- name: Write fleet-compose vault password
+  become: false
+  copy:
+    content: "{{ fleet_compose_vault_pass }}\n"
+    dest: "{{ user_home }}/.config/fleet-compose/vault-pass"
+    mode: "0600"
+  no_log: true
+
+# No become here: git over ssh needs the forwarded agent, which sudo drops.
+- name: Clone or update fleet-compose
+  become: false
+  git:
+    repo: "{{ repo_fleet_compose }}"
+    dest: "{{ fleet_compose_dir }}"
+    accept_hostkey: yes
+    update: yes
+    force: no
+
+- name: Check that this VM has a stack in fleet-compose
+  stat:
+    path: "{{ compose_path }}"
+  register: fleet_compose_stack
+
+- name: Decrypt secrets and fetch vendored repos for {{ fleet_compose_machine }}
+  become: false
+  # NOTE: overwrites local plaintext secrets with the vault content (see fleet-compose README).
+  command: ./install.sh --machine {{ fleet_compose_machine }} --yes
+  args:
+    chdir: "{{ fleet_compose_dir }}"
+  when: fleet_compose_stack.stat.exists
+  changed_when: true

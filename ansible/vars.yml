@@ -65,3 +65,9 @@ conda_ncvue: ncvue
 
 #
 DOCKER_CONFIG_PATH: /opt/docker_config
+
+# fleet-compose: docker compose stacks, one dir per VM = <project_dir>-<vm_type>
+# (brownfunk-nas, brownfunk-media, beefunk-nas, beefunk-media, ...). Cloned on each VM.
+fleet_compose_dir: "{{ github_repo_dir }}/fleet-compose"
+fleet_compose_machine: "{{ project_dir }}-{{ vm_type }}"
+compose_path: "{{ fleet_compose_dir }}/machines/{{ fleet_compose_machine }}/docker-compose"
