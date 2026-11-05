@@ -10,8 +10,8 @@ address=/{{ host }}/{{ hostvars[host]['ansible_host'] }}
 {% endfor %}
 {% endif %}
 
-{# 2. Multi-suffix wildcards for Media and Network servers #}
-{% set special_groups = ['media_servers', 'network_servers', 'lxcs'] %}
+{# 2. Multi-suffix wildcards for the media VM and the LXCs #}
+{% set special_groups = ['media_servers', 'lxcs'] %}
 {% for g in special_groups %}
   {% if g in groups %}
     {% for host in groups[g] %}

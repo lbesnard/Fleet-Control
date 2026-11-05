@@ -32,7 +32,6 @@ passthrough_disks='${jsonencode(passthrough_disks)}'
 [media_servers:vars]
 vm_type=media
 tailscale_routes="${trusted_net}"
-server_domain=${project_name}
 
 [dev_servers:vars]
 vm_type=dev
