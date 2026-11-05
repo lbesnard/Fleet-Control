@@ -34,22 +34,22 @@ Terraform creates the VMs, Ansible prepares them, and the docker compose stacks 
 | VM (terraform) | stack in fleet-compose | what runs there |
 |---|---|---|
 | `bf-nas` / `bee-nas` | `brownfunk-nas` / `beefunk-nas` | samba, rsync-server, scrutiny (next to the disks) |
-| `bf-media` / `bee-media` | `brownfunk-media` / `beefunk-media` | traefik, pihole, the arr stack, nextcloud... everything else |
+| `bf-media` / `bee-media` | `brownfunk-media` / `beefunk-media` | traefik, pihole, wireguard, the arr stack, nextcloud... everything else; also the Tailscale subnet router |
 | `jellyfin` (LXC) | none | Jellyfin; traefik on the media VM routes to it (`traefik/dynamic_tls.yml`) |
-| `bf-net` / `bee-net` | none | Tailscale subnet router only |
 
 How it fits together (`setup_homelabs.yml`):
 
 1. **NAS play**: `tasks/storage_setup.yml` unlocks/mounts the passthrough disks at `/media/<name>`, `tasks/nfs_server_nas.yml` exports the folders of `storage_map[project_dir]`, then fleet-compose is synced and `docker compose up` runs.
 2. **Media play**: `tasks/nfs_client_media.yml` mounts every `storage_map` key at `/mnt/nfs/<key>`, pihole's local DNS (`05-lan.conf`) is generated, fleet-compose is synced and compose is started.
-3. **Sync** (`tasks/fleet_compose_sync.yml`): the VM clones fleet-compose and runs its `install.sh --machine <project>-<type>`, which decrypts the secrets and fetches vendored repos. It needs the fleet-compose vault password on the control node:
+3. **Sync** (`tasks/fleet_compose_sync.yml`): the VM clones fleet-compose and runs its `install.sh --machine <project>-<type>`, which decrypts the secrets and fetches vendored repos. The fleet-compose vault password is stored encrypted in this repo (`vars/vault.yml`: `fleet_compose_vault_pass`) and written to `~/.config/fleet-compose/vault-pass` on the VM; nothing to export:
 
 ```bash
-export FLEET_VAULT_PASS=$(cat ~/.config/fleet-compose/vault-pass)
 ansible-playbook -i inventories/beefunk.ini setup_homelabs.yml --ask-vault-pass
 ```
 
 (Fleet-Control's own vault, `vars/vault.yml` and `vars/paths.yml`, has a **different** password from fleet-compose's.)
+
+There is no `-net` VM: pihole, traefik, wireguard and the Tailscale subnet router all run on the media VM. The traefik routes to the Jellyfin LXC and to the NAS (scrutiny) are tracked in `fleet-compose/machines/<project>-media/docker-compose/traefik/dynamic_tls.yml`, not generated.
 
 ## Where the storage config lives (Ansible vault)
 

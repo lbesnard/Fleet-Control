@@ -106,8 +106,9 @@ Not done yet, in rough priority order.
 
 ## Before / while bringing the new VMs up
 - [ ] `terraform apply` for brownfunk and beefunk: regenerates `inventories/*.ini` (the committed `brownfunk.ini` is stale: one old WD Elements disk) and adds `project_dir` to the `[lxcs]` group.
+- [ ] Terraform: removing `bee-net` / `bf-net` from `vm_fleet` does not destroy existing net VMs (prevent_destroy); remove them by hand in Proxmox if they exist.
 - [ ] Run `ansible-playbook --syntax-check` / `--check` on `setup_homelabs.yml`: the new tasks (`fleet_compose_sync`, `storage_setup` partition detection, no_log LUKS unlock, pihole on the media VM) have never been run.
-- [ ] Push fleet-compose before the first run (the VMs clone it over ssh with the forwarded agent).
+- [ ] The VMs clone fleet-compose over ssh with the forwarded agent: it must be pushed first (it is).
 - [ ] **Tailscale IPs in `pihole/etc-dnsmasq.d/02-custom.conf` are stale** (old hosts, e.g. `100.107.210.10`). Fix once the new machines exist and are on the tailnet; same for the cross-host `funkybeefunk` line in brownfunk's file.
 - [ ] Old pihole local records (`*.brownfunk.lan`...) were stored in the old host's docker config, not in git. The new pihole starts empty, so brownfunk's `homer-lan` (41 links on `brownfunk.lan`) will not resolve by name. Decided to just use `*.funkybrownfunk.duckdns.org` / `*.funkybeefunk.duckdns.org`.
 - [ ] Verify the beefunk dock ids are exactly as listed (done for beefunk: sda..sdd, whole-disk LUKS). brownfunk is a mix (3 plain partitions, 1 LUKS on partition, 1 whole-disk LUKS), handled by the partition check in `storage_setup.yml`, but untested.
@@ -131,7 +132,7 @@ Not done yet, in rough priority order.
 - [ ] rsync-server on the NAS used to expose `$DOCKER_CONFIG_PATH` (and navidrome's) for backup; removed because the docker configs now live on the media VM, not the NAS. Need a real backup for `/opt/docker_config` (restic/borg to the NAS, see "Setup Docker Volume + backups" above).
 
 ## Network
-- [ ] The `*-net` VM now only runs the Tailscale subnet router (pihole/traefik/wireguard/duckdns are on the media VM). Decide: keep it, or move Tailscale to media/NAS (HA subnet router, see "Setup remote access").
+- [ ] The `*-net` VM no longer exists (pihole/traefik/wireguard/duckdns *and* the Tailscale subnet router run on the media VM). Decide for good where Tailscale lives: media VM (current), the Proxmox host, or an RPi / second HA router (see "Setup remote access" above). With it on the media VM, remote access is lost when that VM is down.
 - [ ] `tasks/dotfiles.yml` clones with `become_user: {{ ansible_user }}` + `ignore_errors: yes`: sudo drops the forwarded ssh agent, so it can fail silently. Same fix as `fleet_compose_sync.yml` (run without become).
 
 ## Cleanup after the migration
