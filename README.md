@@ -58,6 +58,20 @@ There is no `-net` VM: pihole, traefik, wireguard and the Tailscale subnet route
 
 ---
 
+# 🔁 Changing an IP address
+
+IPs are hard-coded in several places (terraform `vm_fleet`/`lxc_fleet`, the generated inventory, docs, and in fleet-compose: `.env`, pihole `02-custom.conf`, `traefik/dynamic_tls.yml`, prometheus/alloy targets...). One script finds and changes them in **both** repos:
+
+```bash
+scripts/change-ip.sh --list                          # every IP found, with counts and files
+scripts/change-ip.sh 192.168.1.202 192.168.1.50      # dry run: shows each changed line
+scripts/change-ip.sh 192.168.1.202 192.168.1.50 --apply
+```
+
+It works for any address (VM/LXC, Tailscale, gateway, subnet), matches whole addresses only, skips the legacy single-host stacks unless `--legacy`, edits the plaintext secrets and re-encrypts them (`./fleet encrypt`), and never commits. After `--apply`: `terraform apply` for a VM/LXC address, then review/commit/push both repos. The fleet-compose checkout is `../fleet-compose` (or `--compose DIR` / `$FLEET_COMPOSE_DIR`).
+
+---
+
 # 🚀 Quick Start
 
 ## 1. Provision Hardware
