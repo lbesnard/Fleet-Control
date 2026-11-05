@@ -31,11 +31,11 @@ This repository is the central nervous system for my homelab and laptop provisio
 Terraform creates the VMs, Ansible prepares them, and the docker compose stacks come from a **separate repo**:
 [`lbesnard/fleet-compose`](https://github.com/lbesnard/fleet-compose) (`machines/<project>-<vm_type>/docker-compose`, secrets encrypted with its own vault key).
 
-| VM (terraform) | stack in fleet-compose | what runs there |
-|---|---|---|
-| `bf-nas` / `bee-nas` | `brownfunk-nas` / `beefunk-nas` | samba, rsync-server, scrutiny (next to the disks) |
-| `bf-media` / `bee-media` | `brownfunk-media` / `beefunk-media` | traefik, pihole, wireguard, the arr stack, nextcloud... everything else; also the Tailscale subnet router |
-| `jellyfin` (LXC) | none | Jellyfin; traefik on the media VM routes to it (`traefik/dynamic_tls.yml`) |
+| VM (terraform = ansible host = stack name) | what runs there |
+|---|---|
+| `brownfunk-nas` / `beefunk-nas` | samba, rsync-server, scrutiny (next to the disks) |
+| `brownfunk-media` / `beefunk-media` | traefik, pihole, wireguard, the arr stack, nextcloud... everything else; also the Tailscale subnet router |
+| `jellyfin` (LXC) | Jellyfin; traefik on the media VM routes to it (`traefik/dynamic_tls.yml`) |
 
 How it fits together (`setup_homelabs.yml`):
 
@@ -108,5 +108,5 @@ ansible-playbook -i inventory/brownfunk.ini setup_homelabs.yml --ask-vault-pass 
 | Command                                                     | Result                                |
 |-------------------------------------------------------------|---------------------------------------|
 | `ansible-inventory -i inventory/brownfunk.ini --list`       | Debug the generated host groups       |
-| `ansible-playbook ... --limit "bf-nas*"`                    | Only run tasks on the NAS node        |
+| `ansible-playbook ... --limit "brownfunk-nas*"`                    | Only run tasks on the NAS node        |
 

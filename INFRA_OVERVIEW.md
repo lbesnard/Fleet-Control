@@ -10,7 +10,7 @@ This repository delivers a streamlined homelab automation framework optimized fo
   Example (`terraform/brownfunk/variables.tf`):
   ```hcl
   vm_fleet = {
-    "bf-nas" = {
+    "brownfunk-nas" = {
       id        = 181
       ip        = "192.168.1.201"
       cores     = 1
@@ -27,10 +27,10 @@ This repository delivers a streamlined homelab automation framework optimized fo
   Inventory example (`ansible/inventories/brownfunk.ini`):
   ```ini
   [nas_servers]
-  bf-nas ansible_host=192.168.1.201
+  brownfunk-nas ansible_host=192.168.1.201
 
   [media_servers]
-  bf-media ansible_host=192.168.1.202
+  brownfunk-media ansible_host=192.168.1.202
   ```
 - **Containers & Services**
   - Uses Docker and LXC to isolate services such as media servers, Pi-hole, and Jellyfin, simplifying deployment, scaling, and updates.
@@ -94,17 +94,16 @@ This repository delivers a streamlined homelab automation framework optimized fo
   
 ## The "New Server" Workflow
 When adding a new server, it is critical to follow the established naming conventions and understand the purpose of each VM type. The primary types include:
-- **NAS Servers** (e.g. `bf-nas` or `bee-nas`): These nodes handle shared storage with NFS exports and disk passthrough.
-- **Media Servers** (e.g. `bf-media` or `bee-media`): Responsible for managing containerized media services.
-- **Network Servers** (e.g. `bf-net` or `bee-net`): Dedicated to networking, routing, and Tailscale operations.
-- **Development Servers** (e.g. `bf-dev-01` or `bee-dev-01`): Provide development environments for various projects.
+- **NAS Servers** (e.g. `brownfunk-nas` or `beefunk-nas`): These nodes handle shared storage with NFS exports and disk passthrough.
+- **Media Servers** (e.g. `brownfunk-media` or `beefunk-media`): Responsible for managing containerized media services.
+- **Development Servers** (e.g. `brownfunk-dev-01` or `beefunk-dev-01`): Provide development environments for various projects.
 
 Each VM entry is defined in Terraform’s `vm_fleet` map with specific parameters such as unique VM IDs, IP addresses, CPU cores, memory allocation, disk sizes, and (for NAS nodes) a flag `is_nas` along with associated physical disks. IP addresses and gateways are preconfigured per environment (e.g., Brownfunk uses gateway `192.168.1.1` while Beefunk uses `192.168.8.1`).
 
 **Steps to add a new server:**
 1. **Terraform Variable Update**:
    - Identify the correct environment: edit `terraform/brownfunk/variables.tf` for Brownfunk or `terraform/beefunk/variables.tf` for Beefunk.
-   - In the `vm_fleet` map, add a new key following the naming pattern (`bf-<type>-NN` or `bee-<type>-NN`), where `<type>` is one of `nas`, `media`, `net`, or `dev` and `NN` is the next sequential number.
+   - In the `vm_fleet` map, add a new key following the naming pattern (`brownfunk-<type>[-NN]` or `beefunk-<type>[-NN]`), where `<type>` is one of `nas`, `media` or `dev` and `NN` is the next sequential number.
    - Specify the VM parameters (ID, IP, cores, memory, disk size) and set `is_nas=true` if it is a NAS server.
 2. **Provisioning**:
    - Run `terraform apply` from the corresponding directory. This updates the Terraform state, provisions the hardware, and regenerates the Ansible inventory via the `inventory.tftpl` template.
@@ -115,7 +114,7 @@ Each VM entry is defined in Terraform’s `vm_fleet` map with specific parameter
      ```
    - Note that the IP addresses and gateway configurations are set based on your Terraform variables.
 3. **Ansible Inventory & Playbook Execution**:
-   - The generated inventory file will be located in `ansible/inventories/` (e.g., `brownfunk.ini`), with VMs grouped under `[nas_servers]`, `[media_servers]`, `[network_servers]`, and `[dev_servers]`.
+   - The generated inventory file will be located in `ansible/inventories/` (e.g., `brownfunk.ini`), with VMs grouped under `[nas_servers]`, `[media_servers]` and `[dev_servers]`.
    - Execute the main playbook:
      ```bash
      ansible-playbook -i ansible/inventories/brownfunk.ini setup_homelabs.yml
@@ -123,7 +122,7 @@ Each VM entry is defined in Terraform’s `vm_fleet` map with specific parameter
    - This playbook runs tasks defined in `ansible/setup_homelabs.yml`, such as hostname configuration, package installations, Avahi setup, Docker services, and NFS exports.
    
 **Additional Considerations**:
-- **Naming Conventions**: Use prefixes (`bf-` for Brownfunk, `bee-` for Beefunk) consistently to ensure proper grouping and task execution in Ansible.
+- **Naming Conventions**: Use the project as prefix (`brownfunk-`, `beefunk-`) consistently; the VM name is also the Ansible host name and the fleet-compose stack name (`machines/<project>-<type>`) to ensure proper grouping and task execution in Ansible.
 - **IP & Gateway Details**: Each VM's IP must be within the defined subnet, and the correct gateway (e.g., `192.168.1.1` or `192.168.8.1`) must be specified. These are validated during provisioning.
 - **Server Roles**: Review the tasks in `ansible/setup_homelabs.yml` and the group definitions in `ansible/inventories/brownfunk.ini` to understand each server’s responsibilities.
 
@@ -132,16 +131,14 @@ Following these steps and considerations will ensure a robust process when addin
 ## VM Roles and Purposes
 
 - **NAS Servers**:  
-  These nodes (e.g., `bf-nas` or `bee-nas`) are dedicated storage providers. They manage NFS exports and disk passthrough of physical disks defined in Terraform. Tasks like configuring `/etc/exports` via the `exports.j2` template and running storage setup playbooks ensure all other nodes can reliably access shared data.
+  These nodes (e.g., `brownfunk-nas` or `beefunk-nas`) are dedicated storage providers. They manage NFS exports and disk passthrough of physical disks defined in Terraform. Tasks like configuring `/etc/exports` via the `exports.j2` template and running storage setup playbooks ensure all other nodes can reliably access shared data.
 
-- **Network Servers**:  
-  Represented by entries such as `bf-net` or `bee-net`, these servers are responsible for network services. They configure network routing (e.g., via Tailscale in `ansible/tasks/tailscale.yml`), adjust DNS settings, and serve as gateways for secure data transmission across the infrastructure.
 
 - **Media Servers**:  
-  Typical examples include `bf-media` (and planned `bee-media`). These servers focus on deploying containerized media applications using Docker (see `ansible/tasks/docker_services_up.yml` and related tasks). They also integrate with Homebrew and NFS mounts to access media libraries hosted by the NAS servers.
+  Typical examples include `brownfunk-media` (and planned `beefunk-media`). These servers focus on deploying containerized media applications using Docker (see `ansible/tasks/docker_services_up.yml` and related tasks). They also integrate with Homebrew and NFS mounts to access media libraries hosted by the NAS servers.
 
 - **Development Servers**:  
-  With names like `bf-dev-01` or `bee-dev-01`, these nodes provide environments tailored for development and testing. They install developer tools, manage dotfiles, and set up necessary packages (via tasks such as `ansible/tasks/packages.yml` and `ansible/tasks/dotfiles.yml`) to support coding and system experimentation.
+  With names like `brownfunk-dev-01` or `beefunk-dev-01`, these nodes provide environments tailored for development and testing. They install developer tools, manage dotfiles, and set up necessary packages (via tasks such as `ansible/tasks/packages.yml` and `ansible/tasks/dotfiles.yml`) to support coding and system experimentation.
 
 - **Jellyfin LXC Container**:  
   Deployed as a Linux container (configured in `terraform/beefunk/lxc_containers.tf` and managed by `ansible/tasks/cook_jellyfin.yml`), the Jellyfin container leverages hardware acceleration (e.g., GPU passthrough) to optimize media streaming performance. It runs Jellyfin with tailored NFS mounts from the NAS and is isolated for improved media processing.
@@ -164,23 +161,17 @@ flowchart TB
     subgraph Proxmox_Host ["`**Proxmox Physical Node**`"]
       PH["`Bare-Metal Proxmox`"]
       
-      %% Networking Node (Stadium Shape)
-      NET(["`**Network VM**
-      bf-net
-      192.168.1.203
-      (Tailscale Router)`"])
-      
       %% Storage Node (Cylinder Shape)
       NAS[("`**NAS VM**
-      bf-nas
+      brownfunk-nas
       192.168.1.201
       (Disk Passthrough)`")]
       
       %% Computation Node (Rounded)
       MEDIA("`**Media VM**
-      bf-media
+      brownfunk-media
       192.168.1.202
-      (NFS Client)`")
+      (NFS client, docker, pihole, traefik, Tailscale)`")
       
       %% Container Node (Hexagon Shape)
       LXC{{"`**LXC Container**
@@ -190,7 +181,7 @@ flowchart TB
     end
 
     %% --- Connections ---
-    PH -.-> NET & NAS & MEDIA & LXC
+    PH -.-> NAS & MEDIA & LXC
     
     NAS ==>|NFS Export| MEDIA
     NAS ==>|NFS Export| LXC
@@ -199,7 +190,7 @@ flowchart TB
     (LUKS2 Encrypted)`")]
     
     NAS <-->|SATA Passthrough| HDD
-    NET --- Internet["`**Public Internet**`"]
+    MEDIA --- Internet["`**Public Internet**`"]
 
     %% --- Class Assignments (The "Nicer" part) ---
     classDef host fill:#f9f9f9,stroke:#333,stroke-width:2px,color:#000;
@@ -210,7 +201,7 @@ flowchart TB
 
     class PH host;
     class NAS,HDD storage;
-    class NET,Internet network;
+    class Internet network;
     class MEDIA compute;
     class LXC container;
 ```
@@ -261,7 +252,7 @@ flowchart TD
 
 ## Naming Conventions and Tagging Strategies
 - **Resource Naming**:
-  - Terraform enforces naming patterns through prefixes (`bf-` for Brownfunk and `bee-` for Beefunk) and structured names (e.g., `bf-nas`, `bee-media`).
+  - Terraform enforces naming patterns through the project prefix (`brownfunk-`, `beefunk-`) and structured names (e.g., `brownfunk-nas`, `beefunk-media`).
 - **Tagging in Ansible**:
   - Tags such as `docker`, `brew_install`, and `packages` enable precise targeting of tasks.
   - This systematic approach to naming and tagging ensures clarity during troubleshooting and scalability of the infrastructure.

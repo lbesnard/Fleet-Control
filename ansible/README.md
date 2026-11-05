@@ -139,8 +139,8 @@ Define the new VMs and project-specific variables. Ensure the group name ends in
 
 ```ini
 [bluefunk_vms:children]
-bf-nas-02
-bf-media-02
+brownfunk-nas-02
+brownfunk-media-02
 
 [bluefunk_vms:vars]
 project_dir=bluefunk
