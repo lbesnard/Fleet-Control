@@ -42,5 +42,8 @@ vm_type=dev
 ${hostname} ansible_host=${config.ip}
 %{ endfor ~}
 
+[lxcs:vars]
+project_dir=${project_name}
+
 [jellyfin_nodes]
 jellyfin

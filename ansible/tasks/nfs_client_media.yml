@@ -41,7 +41,7 @@
 - name: Mount and Refresh NFS shares
   mount:
     path: "/mnt/nfs/{{ item.key }}"
-    src: "{{ nas_ip }}:{{ item.value }}"
+    src: "{{ nas_ip }}:{{ item.value | replace(' ', '\\040') }}"
     fstype: nfs
     opts: "rw,soft,intr,bg,nfsvers=4.1"
     state: mounted  # <--- Change 'mounted' to 'remounted'

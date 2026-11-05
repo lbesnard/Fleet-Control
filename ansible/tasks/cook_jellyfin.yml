@@ -3,16 +3,27 @@
     name: nfs-common
     state: present
 
-- name: Mount NFS shares from NAS (Read-Only)
+- name: Work out the NAS and the folders Jellyfin needs
+  set_fact:
+    nas_ip: "{{ hostvars[groups[project_dir + '_vms'] | select('match', '.*nas.*') | first]['ansible_host'] }}"
+    jellyfin_paths: "{{ storage_map[project_dir] | dict2items | selectattr('key', 'in', ['movies', 'shows']) | list }}"
+
+- name: Create mount points
+  file:
+    path: "/media/{{ item.key }}"
+    state: directory
+    mode: "0755"
+  loop: "{{ jellyfin_paths }}"
+
+# Libraries inside the container: /data/movies and /data/shows (compose mounts /media/ as /data/)
+- name: Mount movies and shows from the NAS (read-only)
   ansible.posix.mount:
-    # Use item.value.path because dict2items creates a 'value' object
-    src: "{{ hostvars[groups['nas_servers'][0]]['ansible_host'] }}:{{ item.value.path }}"
-    path: "/media/{{ item.key }}" # The dictionary key (e.g., 'movies')
+    src: "{{ nas_ip }}:{{ item.value | replace(' ', '\\040') }}"
+    path: "/media/{{ item.key }}"
     fstype: nfs
     opts: "ro,defaults,_netdev,nofail"
     state: mounted
-  loop: "{{ storage_map | dict2items }}"
-  when: item.key in ['movies', 'tv_shows']
+  loop: "{{ jellyfin_paths }}"
 
 - name: Install Docker Dependencies
   apt:
