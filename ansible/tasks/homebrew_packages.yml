@@ -61,15 +61,19 @@
     - awscli
     - bat
     - btop
+    - chafa
     - coreutils
     - curl
     - croc # send files p2p
+    - csvkit
     - dfc
     - diff-so-fancy
     - dust
+    - duckdb
     - dysk
     - eza
     - fd
+    - file
     - fpp
     - freetype # for python matplotlib
     - fzf
