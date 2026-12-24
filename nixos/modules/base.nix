@@ -1,5 +1,10 @@
 # Shared by every server: user, SSH, Tailscale, Docker. No desktop.
-{ lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 {
   nix.settings.experimental-features = [
     "nix-command"
@@ -61,11 +66,23 @@
   ];
   hardware.enableRedistributableFirmware = true; # iGPU, for jellyfin & co
 
+  # Same names as on the laptops. The clone must be at ~/Fleet-Control.
+  environment.shellAliases =
+    let
+      nh = "nh os switch --hostname ${config.networking.hostName}";
+      repo = "/home/lbesnard/Fleet-Control";
+    in
+    {
+      fr = "${nh} ${repo}"; # rebuild and apply
+      fu = "${nh} --update ${repo}"; # same, with new versions: commit flake.lock afterwards
+    };
+
   environment.systemPackages = with pkgs; [
     curl
     git
     htop
     ncdu
+    nh
     smartmontools
     tmux
     vim

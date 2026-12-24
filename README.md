@@ -64,12 +64,13 @@ systemctl list-units --type=service       # anything outside Docker you rely on?
 **2. Stop everything and shut down**: `docker compose stop` in the stack's folder, then power off.
 
 **3. Install plain NixOS 26.11** on the spare SSD, with the data dock **unplugged**: UEFI, user `lbesnard`,
-no encryption. Set a password: it is your way in from the console. Then:
+no encryption, and "No desktop" in the installer. Set a password: it is your way in from the console. Then
+generate `hardware.nix` (do it before plugging in the old SSD):
 
 ```sh
 nix-shell -p git --run 'git clone -b nixos-bare-metal https://github.com/lbesnard/Fleet-Control ~/Fleet-Control'
 cd ~/Fleet-Control
-cp /etc/nixos/hardware-configuration.nix nixos/hosts/beefunk/hardware.nix
+./scripts/setup-hardware.sh
 ```
 
 **4. Copy the state from the old SSD** (plugged in over USB, mounted read-only on `/mnt`), as root:
@@ -120,11 +121,13 @@ cd secrets && agenix -e fleet-compose-vault-pass.age
 ## Day to day
 
 ```sh
-nixos-rebuild build --flake .#beefunk            # check it builds, changes nothing
-sudo nixos-rebuild switch --flake .#beefunk      # apply
-sudo nixos-rebuild switch --rollback             # undo
-nix flake update                                 # new versions; commit flake.lock
+fr                                        # rebuild and apply (same alias as the laptops)
+fu                                        # same, with new versions; commit flake.lock afterwards
+sudo nixos-rebuild switch --rollback      # undo
+nixos-rebuild build --flake .#beefunk     # only check that it builds
 ```
+
+The servers have no desktop: use SSH, or a screen and keyboard for the text console.
 
 - A new server: a folder in `nixos/hosts/`, and its name in `hosts` in `flake.nix`.
 - Ports published by Docker bypass the NixOS firewall. Bind them to an address
